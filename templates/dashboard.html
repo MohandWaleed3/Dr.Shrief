@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+
+{% block title %}لوحة القيادة | نظام الحضور الذكي{% endblock %}
+{% block page_title %}لوحة القيادة (Dashboard){% endblock %}
+
+{% block content %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-info">
+            <h3 id="total-scans">{{ stats.scans_today }}</h3>
+            <p>عملية مسح اليوم</p>
+        </div>
+        <div class="stat-icon" style="color: #a855f7;">
+            <i class="fa-solid fa-expand"></i>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-info">
+            <h3 id="absent-count">{{ stats.absent_today }}</h3>
+            <p>غائب / لم يحضر</p>
+        </div>
+        <div class="stat-icon" style="color: var(--danger);">
+            <i class="fa-solid fa-circle-xmark"></i>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-info">
+            <h3 id="present-count">{{ stats.present_today }}</h3>
+            <p>حاضر اليوم</p>
+        </div>
+        <div class="stat-icon" style="color: var(--success);">
+            <i class="fa-solid fa-circle-check"></i>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-info">
+            <h3 id="total-students">{{ stats.total_students }}</h3>
+            <p>إجمالي الطلاب</p>
+        </div>
+        <div class="stat-icon" style="color: var(--primary-color);">
+            <i class="fa-solid fa-user-group"></i>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem;">
+    <!-- Quick Actions -->
+    <div class="table-container" style="display: flex; flex-direction: column; gap: 1rem;">
+        <h3 style="margin-bottom: 1rem;">إجراءات سريعة</h3>
+        
+        <a href="{{ url_for('face_scanner') }}" class="btn btn-primary" style="justify-content: center; padding: 1rem; font-size: 1.1rem; background: linear-gradient(90deg, #a855f7, #3b82f6);">
+            <i class="fa-solid fa-camera"></i> تشغيل كاميرا التعرف
+        </a>
+        
+        <a href="{{ url_for('rfid_scanner') }}" class="btn btn-outline" style="justify-content: center; padding: 1rem; font-size: 1.1rem;">
+            <i class="fa-solid fa-wifi"></i> تشغيل ماسح RFID
+        </a>
+        
+        <a href="{{ url_for('students') }}" class="btn btn-outline" style="justify-content: center; padding: 1rem; font-size: 1.1rem; border-color: var(--secondary-color); color: var(--secondary-color);">
+            <i class="fa-solid fa-user-plus"></i> إضافة طالب جديد
+        </a>
+        
+        <div style="margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+            <h4 style="margin-bottom: 0.5rem; font-size: 0.9rem; color: var(--text-muted);">حالة النظام</h4>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+                <span>قاعدة البيانات</span>
+                <span style="color: var(--success);"><i class="fa-solid fa-check-circle"></i> متصل</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+                <span>كاميرا الويب</span>
+                <span style="color: var(--success);"><i class="fa-solid fa-check-circle"></i> متصل</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+                <span>قارئ RFID</span>
+                <span style="color: var(--success);"><i class="fa-solid fa-check-circle"></i> متصل</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Scans -->
+    <div class="table-container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <h3>أحدث عمليات الحضور <span style="color: var(--danger); font-size: 0.8rem; animation: pulse 2s infinite;">Live 🔴</span></h3>
+            <button class="btn btn-outline" style="padding: 0.25rem 1rem; font-size: 0.8rem; border-radius: 20px;">عرض الكل</button>
+        </div>
+        
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>الاسم</th>
+                    <th>القسم</th>
+                    <th>الوقت</th>
+                    <th>الطريقة</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody id="recent-scans-table">
+                <tr>
+                    <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">جاري التحميل...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+</style>
+
+<script>
+    async function fetchRecentLogs() {
+        try {
+            const res = await fetch('/api/recent_logs');
+            const logs = await res.json();
+            
+            const tbody = document.getElementById('recent-scans-table');
+            if (logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">لا توجد سجلات حضور اليوم</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            logs.forEach(log => {
+                const timeStr = new Date(log.timestamp + 'Z').toLocaleTimeString('ar-EG', {hour: '2-digit', minute:'2-digit'});
+                const methodBadge = log.scan_method === 'FACE' ? 
+                    '<i class="fa-solid fa-face-viewfinder" style="color:var(--primary-color);"></i> وجه' : 
+                    '<i class="fa-solid fa-wifi" style="color:var(--secondary-color);"></i> بطاقة';
+                    
+                html += `
+                <tr>
+                    <td style="font-weight: 600;">${log.full_name}</td>
+                    <td>${log.department}</td>
+                    <td style="direction: ltr; text-align: right;">${timeStr}</td>
+                    <td>${methodBadge}</td>
+                    <td><span style="color: var(--success);"><i class="fa-solid fa-circle-check"></i> حاضر</span></td>
+                </tr>
+                `;
+            });
+            tbody.innerHTML = html;
+        } catch(e) {
+            console.error('Error fetching logs', e);
+        }
+    }
+    
+    // Fetch logs on load and every 5 seconds
+    fetchRecentLogs();
+    setInterval(fetchRecentLogs, 5000);
+</script>
+{% endblock %}

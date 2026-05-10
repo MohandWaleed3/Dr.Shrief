@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+
+{% block title %}التعرف على الوجه | نظام الحضور الذكي{% endblock %}
+{% block page_title %}التعرف على الوجه (Face Recognition){% endblock %}
+
+{% block content %}
+<div style="display: flex; flex-direction: column; gap: 1.5rem; align-items: center; max-width: 800px; margin: 0 auto;">
+    
+    <!-- Camera Feed Area -->
+    <div style="width: 100%; background: var(--card-bg); border-radius: 16px; border: 2px solid var(--secondary-color); overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(6, 182, 212, 0.2);">
+        <!-- Placeholder for Video Feed -->
+        <div style="width: 100%; aspect-ratio: 16/9; background: #000; display: flex; justify-content: center; align-items: center; position: relative;">
+            <video id="webcam-feed" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover; opacity: 0.8;"></video>
+            
+            <!-- Scanning UI Overlay -->
+            <div id="scan-overlay" style="position: absolute; top: 10%; left: 10%; right: 10%; bottom: 10%; border: 2px dashed rgba(255,255,255,0.5); pointer-events: none; transition: border-color 0.3s;">
+                <!-- Corners -->
+                <div style="position: absolute; top: -2px; left: -2px; width: 20px; height: 20px; border-top: 4px solid var(--secondary-color); border-left: 4px solid var(--secondary-color);"></div>
+                <div style="position: absolute; top: -2px; right: -2px; width: 20px; height: 20px; border-top: 4px solid var(--secondary-color); border-right: 4px solid var(--secondary-color);"></div>
+                <div style="position: absolute; bottom: -2px; left: -2px; width: 20px; height: 20px; border-bottom: 4px solid var(--secondary-color); border-left: 4px solid var(--secondary-color);"></div>
+                <div style="position: absolute; bottom: -2px; right: -2px; width: 20px; height: 20px; border-bottom: 4px solid var(--secondary-color); border-right: 4px solid var(--secondary-color);"></div>
+            </div>
+            
+            <div id="camera-loading" style="position: absolute; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 1rem;">
+                <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 3rem; color: var(--secondary-color);"></i>
+                <span>جاري تهيئة الكاميرا...</span>
+            </div>
+        </div>
+        
+        <div style="position: absolute; top: 1rem; right: 1rem; background: rgba(0,0,0,0.6); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; display: flex; align-items: center; gap: 0.5rem; backdrop-filter: blur(4px);">
+            <div style="width: 8px; height: 8px; background: var(--danger); border-radius: 50%; box-shadow: 0 0 8px var(--danger); animation: pulse 1s infinite;"></div>
+            Live
+        </div>
+    </div>
+
+    <!-- Scan Result Area -->
+    <div class="table-container" style="width: 100%; position: relative; overflow: hidden;" id="result-container">
+        <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">نتيجة المسح</h3>
+        
+        <!-- Successful Scan State (Hidden by default, shown for demo) -->
+        <div id="success-result" style="display: none; flex-direction: column; align-items: center; text-align: center; z-index: 2; position: relative;">
+            <div style="width: 100px; height: 100px; border-radius: 50%; border: 4px solid var(--success); padding: 4px; margin-bottom: 1rem; position: relative;">
+                <div id="student-initial" style="width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(135deg, #1e3a8a, #3b82f6); display: flex; justify-content: center; align-items: center; font-size: 2.5rem; font-weight: bold;"></div>
+                <div style="position: absolute; bottom: 0; right: 0; background: var(--success); color: white; width: 28px; height: 28px; border-radius: 50%; display: flex; justify-content: center; align-items: center; border: 2px solid var(--card-bg);">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+            </div>
+            
+            <h4 style="color: var(--success); margin-bottom: 0.25rem;" id="success-msg">تم التعرف وتسجيل الحضور <i class="fa-solid fa-circle-check"></i></h4>
+            <h2 style="font-size: 1.8rem; margin-bottom: 0.25rem;" id="student-name"></h2>
+            <p style="color: var(--text-muted); margin-bottom: 1.5rem;" id="student-code"></p>
+            
+            <div style="width: 100%; background: rgba(0,0,0,0.2); border-radius: 8px; padding: 1rem; display: flex; justify-content: space-between; text-align: right;">
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">وقت الحضور:</div>
+                    <div style="font-weight: bold; color: var(--success);" id="current-time"></div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">الدقة:</div>
+                    <div style="font-weight: bold; color: var(--secondary-color);" id="confidence-score"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Idle State -->
+        <div id="idle-result" style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 2rem 0;">
+            <i class="fa-regular fa-face-viewfinder" style="font-size: 4rem; color: var(--text-muted); margin-bottom: 1rem; opacity: 0.5;"></i>
+            <h3 style="color: var(--text-muted);">في انتظار وجه للتعرف عليه...</h3>
+        </div>
+    </div>
+</div>
+
+<style>
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+</style>
+
+<script>
+    const video = document.getElementById('webcam-feed');
+    const cameraLoading = document.getElementById('camera-loading');
+    const idleResult = document.getElementById('idle-result');
+    const successResult = document.getElementById('success-result');
+    const scanOverlay = document.getElementById('scan-overlay');
+    let isProcessing = false;
+    let stream = null;
+
+    async function startCamera() {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = stream;
+            
+            video.onloadedmetadata = () => {
+                cameraLoading.style.display = 'none';
+                // Start polling frames
+                setInterval(captureAndSendFrame, 1000);
+            };
+        } catch (err) {
+            cameraLoading.innerHTML = `<i class="fa-solid fa-circle-xmark" style="color: var(--danger); font-size: 2rem;"></i><span>خطأ في الكاميرا: ${err.message}</span>`;
+        }
+    }
+
+    async function captureAndSendFrame() {
+        if (isProcessing || !stream) return;
+        
+        isProcessing = true;
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        const base64Image = canvas.toDataURL('image/jpeg', 0.8);
+
+        try {
+            const res = await fetch('/api/recognize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: base64Image })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                showSuccess(data);
+                // Pause scanning for 3 seconds after success
+                setTimeout(() => {
+                    resetUI();
+                    isProcessing = false;
+                }, 3000);
+                return; // don't set isProcessing=false immediately
+            }
+        } catch (err) {
+            console.error('Recognition error:', err);
+        }
+        
+        isProcessing = false;
+    }
+
+    function showSuccess(data) {
+        idleResult.style.display = 'none';
+        successResult.style.display = 'flex';
+        scanOverlay.style.borderColor = 'var(--success)';
+        
+        document.getElementById('student-initial').innerText = data.user.full_name.charAt(0);
+        document.getElementById('student-name').innerText = data.user.full_name;
+        document.getElementById('student-code').innerText = 'كود: ' + data.user.student_code;
+        document.getElementById('current-time').innerText = data.time;
+        document.getElementById('confidence-score').innerText = data.confidence.toFixed(1) + '%';
+        
+        const msgEl = document.getElementById('success-msg');
+        if(data.already_scanned) {
+            msgEl.innerHTML = 'حاضر بالفعل <i class="fa-solid fa-info-circle"></i>';
+            msgEl.style.color = '#f59e0b';
+        } else {
+            msgEl.innerHTML = 'تم تسجيل الحضور <i class="fa-solid fa-circle-check"></i>';
+            msgEl.style.color = 'var(--success)';
+        }
+    }
+
+    function resetUI() {
+        idleResult.style.display = 'flex';
+        successResult.style.display = 'none';
+        scanOverlay.style.borderColor = 'rgba(255,255,255,0.5)';
+    }
+
+    // Start camera when page loads
+    startCamera();
+    
+    // Cleanup on page leave
+    window.addEventListener('beforeunload', () => {
+        if(stream) stream.getTracks().forEach(track => track.stop());
+    });
+</script>
+{% endblock %}

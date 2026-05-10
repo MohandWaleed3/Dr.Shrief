@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+
+{% block title %}إدارة الطلاب | نظام الحضور الذكي{% endblock %}
+{% block page_title %}إدارة الطلاب والموظفين{% endblock %}
+
+{% block content %}
+<div class="table-container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <button class="btn btn-primary" onclick="openAddModal()" style="border-radius: 20px;">
+            <i class="fa-solid fa-plus"></i> إضافة طالب جديد
+        </button>
+        
+        <div style="display: flex; gap: 1rem;">
+            <select class="form-control" style="width: 200px; padding: 0.5rem;">
+                <option value="">كل الأقسام</option>
+                <option value="cs">علوم حاسب</option>
+                <option value="is">نظم معلومات</option>
+                <option value="se">هندسة برمجيات</option>
+                <option value="cyber">أمن سيبراني</option>
+            </select>
+            <div style="position: relative; width: 300px;">
+                <input type="text" class="form-control" placeholder="ابحث بالاسم، الكود، أو القسم..." style="padding-right: 2.5rem;">
+                <i class="fa-solid fa-search" style="position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+            </div>
+        </div>
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>الكود</th>
+                <th>الاسم</th>
+                <th>القسم</th>
+                <th>بطاقة RFID</th>
+                <th>الوجه المسجل</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for student in students %}
+            <tr>
+                <td style="font-weight: 600;">{{ student.student_code }}</td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); display: flex; justify-content: center; align-items: center; font-weight: bold;">
+                            {{ student.full_name[:1] }}
+                        </div>
+                        {{ student.full_name }}
+                    </div>
+                </td>
+                <td>{{ student.department }}</td>
+                <td>
+                    {% if student.rfid_tag %}
+                    <span style="font-family: monospace;">{{ student.rfid_tag }}</span>
+                    {% else %}
+                    <span style="color: var(--text-muted);">-</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if student.face_image_path %}
+                    <span style="color: var(--success);"><i class="fa-solid fa-circle-check"></i> نعم</span>
+                    {% else %}
+                    <span style="color: var(--danger);"><i class="fa-solid fa-circle-xmark"></i> لا</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if student.is_active %}
+                    <span class="badge success">نشط</span>
+                    {% else %}
+                    <span class="badge danger">موقوف</span>
+                    {% endif %}
+                </td>
+                <td>
+            <button type="button" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.9rem; color: var(--secondary-color); border-color: var(--secondary-color);"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button type="button" class="btn btn-outline" onclick="deleteStudent({{ student.id }})" style="padding: 0.25rem 0.5rem; font-size: 0.9rem; color: var(--danger); border-color: var(--danger);"><i class="fa-solid fa-trash"></i></button>
+        </td>
+    </tr>
+    {% else %}
+    <tr>
+        <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">لا يوجد طلاب مسجلين حتى الآن</td>
+    </tr>
+    {% endfor %}
+
+<!-- Add Student Modal -->
+<div class="modal-overlay" id="addStudentModal">
+    <div class="modal-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+            <h2 style="font-size: 1.5rem;">إضافة طالب جديد</h2>
+            <button onclick="closeAddModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <form action="#" method="POST" id="addStudentForm">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="form-group">
+                    <label>الاسم الكامل</label>
+                    <input type="text" class="form-control" name="full_name" required>
+                </div>
+                <div class="form-group">
+                    <label>كود الطالب / الموظف</label>
+                    <input type="text" class="form-control" name="student_code" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>القسم</label>
+                <select class="form-control" name="department" required>
+                    <option value="">اختر القسم...</option>
+                    <option value="علوم حاسب">علوم حاسب</option>
+                    <option value="نظم معلومات">نظم معلومات</option>
+                    <option value="هندسة برمجيات">هندسة برمجيات</option>
+                    <option value="أمن سيبراني">أمن سيبراني</option>
+                    <option value="ذكاء اصطناعي">ذكاء اصطناعي</option>
+                </select>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem;">
+                <h4 style="margin-bottom: 1rem; color: var(--secondary-color);">ربط أدوات التعرف</h4>
+                
+                <div class="form-group">
+                    <label>كود بطاقة RFID</label>
+                    <div style="position: relative;">
+                        <input type="text" class="form-control" name="rfid_tag" placeholder="مرر البطاقة على القارئ..." id="rfid_bind_input" style="padding-right: 2.5rem;">
+                        <i class="fa-solid fa-circle-notch fa-spin" style="position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); color: var(--secondary-color);"></i>
+                    </div>
+                    <small style="color: var(--text-muted); display: block; margin-top: 0.5rem;">جاري الاستماع للقارئ تلقائياً...</small>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>صورة الوجه (للتحضير بالوجه)</label>
+                    <div style="display: grid; grid-template-columns: 100px 1fr; gap: 1rem;">
+                        <div id="face-preview-container" style="width: 100px; height: 100px; border: 2px dashed var(--border-color); border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 2rem; color: var(--text-muted); background: rgba(0,0,0,0.2);">
+                            <i class="fa-regular fa-user"></i>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem; justify-content: center;">
+                            <button type="button" class="btn btn-outline" style="width: 100%; border-color: var(--secondary-color); color: var(--secondary-color);"><i class="fa-solid fa-upload"></i> رفع صورة</button>
+                            <button type="button" class="btn btn-outline" onclick="captureFromCamera()" style="width: 100%; border-color: var(--primary-color); color: var(--primary-color);"><i class="fa-solid fa-camera"></i> التقاط من الكاميرا</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+                <button type="submit" class="btn btn-primary" id="saveBtn" style="padding: 0.75rem 2rem; font-size: 1.1rem;">حفظ البيانات</button>
+                <button type="button" class="btn btn-outline" onclick="closeAddModal()" style="padding: 0.75rem 2rem; font-size: 1.1rem;">إلغاء</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let stream = null;
+    let faceImageBase64 = null;
+
+    function openAddModal() {
+        document.getElementById('addStudentModal').style.display = 'flex';
+        setTimeout(() => {
+            document.getElementById('rfid_bind_input').focus();
+        }, 100);
+    }
+    
+    function closeAddModal() {
+        document.getElementById('addStudentModal').style.display = 'none';
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+    }
+
+    async function captureFromCamera() {
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            const video = document.createElement('video');
+            video.srcObject = stream;
+            video.play();
+            
+            // Wait for video to be ready
+            await new Promise(resolve => {
+                video.onloadedmetadata = () => {
+                    resolve();
+                };
+            });
+            
+            // Create a small modal for the camera view
+            const cameraModal = document.createElement('div');
+            cameraModal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;';
+            
+            video.style.cssText = 'border-radius:12px; border:2px solid var(--secondary-color); margin-bottom:1rem; max-width:90%; max-height:70%;';
+            cameraModal.appendChild(video);
+            
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-primary';
+            btn.innerHTML = '<i class="fa-solid fa-camera"></i> التقط الصورة';
+            btn.onclick = (e) => {
+                e.preventDefault();
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                canvas.getContext('2d').drawImage(video, 0, 0);
+                faceImageBase64 = canvas.toDataURL('image/jpeg');
+                
+                // Update UI to show face is captured
+                const facePreview = document.getElementById('face-preview-container');
+                facePreview.innerHTML = '<img src="' + faceImageBase64 + '" style="width:100%; height:100%; object-fit:cover; border-radius:10px;">';
+                
+                document.body.removeChild(cameraModal);
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            };
+            cameraModal.appendChild(btn);
+            
+            document.body.appendChild(cameraModal);
+        } catch (err) {
+            alert('لا يمكن الوصول للكاميرا: ' + err.message);
+        }
+    }
+
+    document.getElementById('addStudentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('saveBtn');
+        btn.disabled = true;
+        btn.innerText = 'جاري الحفظ...';
+
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData.entries());
+        data.face_image = faceImageBase64;
+
+        try {
+            const res = await fetch('/api/students', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            if (result.success) {
+                alert('تمت الإضافة بنجاح');
+                window.location.reload();
+            } else {
+                alert('خطأ: ' + result.message);
+                btn.disabled = false;
+                btn.innerText = 'حفظ البيانات';
+            }
+        } catch (err) {
+            alert('خطأ في الاتصال بالخادم');
+            btn.disabled = false;
+            btn.innerText = 'حفظ البيانات';
+        }
+    });
+
+    async function deleteStudent(id) {
+        if(confirm('هل أنت متأكد من حذف هذا الطالب؟')) {
+            const res = await fetch(`/api/students/${id}`, { method: 'DELETE' });
+            const result = await res.json();
+            if(result.success) window.location.reload();
+            else alert('حدث خطأ');
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول | نظام الحضور الذكي</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #1e1b4b 0%, var(--bg-color) 100%);
+        }
+        .login-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 3rem 2rem;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+        .rfid-box {
+            border: 2px dashed var(--secondary-color);
+            border-radius: 12px;
+            padding: 2rem;
+            margin: 2rem 0;
+            background: rgba(6, 182, 212, 0.05);
+            transition: all 0.3s;
+        }
+        .rfid-box.scanning {
+            background: rgba(6, 182, 212, 0.15);
+            border-style: solid;
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+        }
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 1.5rem 0;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
+            margin: 0 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <i class="fa-solid fa-fingerprint" style="font-size: 3rem; color: var(--secondary-color); margin-bottom: 1rem;"></i>
+        <h2 style="margin-bottom: 0.5rem;">نظام الحضور الذكي</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">قم بتمرير بطاقة الإدارة للدخول</p>
+
+        <div class="rfid-box" id="rfid-box">
+            <i class="fa-solid fa-wifi" style="font-size: 2.5rem; color: var(--primary-color); margin-bottom: 1rem;"></i>
+            <h3 style="margin-bottom: 0.5rem;">جاري الاستماع للقارئ...</h3>
+            <p style="color: var(--text-muted); font-size: 0.8rem;">انقر هنا لبدء المسح</p>
+            <input type="text" id="rfid-input" style="opacity: 0; position: absolute; z-index: -1;" autocomplete="off" autofocus>
+        </div>
+
+        <div class="divider">أو الدخول بكلمة المرور</div>
+
+        <form action="{{ url_for('dashboard') }}" method="GET">
+            <div class="form-group" style="text-align: right;">
+                <label>اسم المستخدم</label>
+                <div style="position: relative;">
+                    <input type="text" class="form-control" name="username" value="admin" style="padding-left: 2.5rem;">
+                    <i class="fa-regular fa-user" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                </div>
+            </div>
+            
+            <div class="form-group" style="text-align: right; margin-bottom: 2rem;">
+                <label>كلمة المرور</label>
+                <div style="position: relative;">
+                    <input type="password" class="form-control" name="password" value="password" style="padding-left: 2.5rem;">
+                    <i class="fa-solid fa-lock" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 0.75rem; font-size: 1.1rem; border-radius: 12px;">
+                دخول النظام <i class="fa-solid fa-arrow-right-to-bracket"></i>
+            </button>
+        </form>
+    </div>
+
+    <script>
+        // Simple RFID input simulation (focusing the hidden input)
+        const rfidInput = document.getElementById('rfid-input');
+        const rfidBox = document.getElementById('rfid-box');
+
+        document.addEventListener('click', () => {
+            rfidInput.focus();
+        });
+
+        rfidInput.addEventListener('input', (e) => {
+            rfidBox.classList.add('scanning');
+            if (e.target.value.length >= 8) { // assuming RFID code is at least 8 chars
+                setTimeout(() => {
+                    window.location.href = "{{ url_for('dashboard') }}";
+                }, 500);
+            }
+        });
+
+        rfidInput.addEventListener('blur', () => {
+            rfidBox.classList.remove('scanning');
+        });
+    </script>
+</body>
+</html>
